@@ -43,18 +43,17 @@ constexpr const char* kPrimaryConfig =
 constexpr const char* kSecondaryConfig =
     "/var/lib/alert/secondary_smtp_config.json";
 
-void writeJsonConfig(
-    const char* path, bool enabled, const std::string& host, uint16_t port,
-    const std::string& sender, const std::vector<std::string>& recipients,
-    bool tls, bool auth, const std::string& user, const std::string& pass,
-    bool oauth = false, const std::string& accesstoken = "")
+void writeJsonConfig(const char* path, bool enabled, const std::string& host,
+                     uint16_t port, const std::string& sender, bool tls,
+                     bool auth, const std::string& user,
+                     const std::string& pass, bool oauth = false,
+                     const std::string& accesstoken = "")
 {
     nlohmann::json j;
     j["Config"]["Enabled"] = enabled;
     j["Config"]["Host"] = host;
     j["Config"]["Port"] = port;
     j["Config"]["Sender"] = sender;
-    j["Config"]["Recipient"] = recipients;
     j["Config"]["TLSEnable"] = tls;
     j["Config"]["Authentication"] = auth;
     j["Config"]["Oauth"] = oauth;
@@ -463,7 +462,6 @@ TEST_F(SmtpConfigFileTest, SetSmtpConfig_Primary_WritesFileAndUpdatesClientcfg)
     ms.port = 587;
     ms.host = "smtp.example.com";
     ms.sender = "sender@example.com";
-    ms.recipient = {"recv1@example.com", "recv2@example.com"};
     ms.user_credntial = {"alice", "secret", {}};
 
     auto status =
@@ -485,7 +483,6 @@ TEST_F(SmtpConfigFileTest, SetSmtpConfig_Secondary_WritesCorrectFile)
     ms.port = 25;
     ms.host = "backup.smtp.com";
     ms.sender = "bkp@example.com";
-    ms.recipient = {"r@example.com"};
 
     auto status =
         smtpPtr->setsmtpconfig(ms, currentServer::SMTP_SECONDARY_SERVER);
@@ -507,7 +504,6 @@ TEST_F(SmtpConfigFileTest, SetGet_PrimaryConfig_RoundTrip)
     written.port = 465;
     written.host = "secure.smtp.com";
     written.sender = "noreply@secure.com";
-    written.recipient = {"user@secure.com"};
     written.user_credntial = {"bob", "password123", {}};
 
     smtpPtr->setsmtpconfig(written, currentServer::SMTP_PRIMARY_SERVER);
@@ -523,7 +519,6 @@ TEST_F(SmtpConfigFileTest, SetGet_PrimaryConfig_RoundTrip)
     EXPECT_EQ(read.port, 465);
     EXPECT_EQ(read.host, "secure.smtp.com");
     EXPECT_EQ(read.sender, "noreply@secure.com");
-    EXPECT_EQ(read.recipient, std::vector<std::string>{"user@secure.com"});
     EXPECT_EQ(read.user_credntial.username, "bob");
     EXPECT_EQ(read.user_credntial.password, "password123");
 }
@@ -583,8 +578,8 @@ TEST_F(SmtpConfigFileTest, GetSmtpConfig_MissingConfigKey_ReturnsSMTPError)
 TEST_F(SmtpConfigFileTest, GetSmtpConfig_EmptyPassword_BugReturnsSuccess)
 {
     writeJsonConfig(kPrimaryConfig, true, "smtp.example.com", 587,
-                    "sender@example.com", {"r@example.com"}, false, true,
-                    "alice", "" /* empty password */);
+                    "sender@example.com", false, true, "alice",
+                    "" /* empty password */);
 
     mail::alert::manager::mail_server ms{};
     auto status =
@@ -605,8 +600,8 @@ TEST_F(SmtpConfigFileTest, GetSmtpConfig_EmptyPassword_BugReturnsSuccess)
 TEST_F(SmtpConfigFileTest, GetSmtpConfig_EmptyUsernameAndPassword_ReturnsError)
 {
     writeJsonConfig(kPrimaryConfig, true, "smtp.example.com", 587,
-                    "sender@example.com", {"r@example.com"}, false, true,
-                    "" /* empty user */, "" /* empty pass */);
+                    "sender@example.com", false, true, "" /* empty user */,
+                    "" /* empty pass */);
 
     mail::alert::manager::mail_server ms{};
     auto status =
@@ -621,8 +616,7 @@ TEST_F(SmtpConfigFileTest, GetSmtpConfig_EmptyUsernameAndPassword_ReturnsError)
 TEST_F(SmtpConfigFileTest, GetSmtpConfig_SecondaryServer_ReadsCorrectFile)
 {
     writeJsonConfig(kSecondaryConfig, false, "sec.smtp.com", 25,
-                    "sec@example.com", {"sec_r@example.com"}, false, false,
-                    "secuser", "secpass");
+                    "sec@example.com", false, false, "secuser", "secpass");
 
     mail::alert::manager::mail_server ms{};
     auto status =
@@ -690,8 +684,7 @@ TEST_F(SmtpInitializeTest, SecondaryFileAbsent_ReturnsSMTPError)
 TEST_F(SmtpInitializeTest, PrimaryValidConfig_PopulatesClientcfg)
 {
     writeJsonConfig(kPrimaryConfig, true, "smtp.example.com", 587,
-                    "sender@example.com", {"r@example.com"}, false, true,
-                    "user1", "pass1");
+                    "sender@example.com", false, true, "user1", "pass1");
 
     auto status =
         smtpPtr->initializeSmtpcfg(currentServer::SMTP_PRIMARY_SERVER);
@@ -709,8 +702,7 @@ TEST_F(SmtpInitializeTest, PrimaryValidConfig_PopulatesClientcfg)
 TEST_F(SmtpInitializeTest, SecondaryValidConfig_PopulatesClientcfg)
 {
     writeJsonConfig(kSecondaryConfig, true, "sec.smtp.com", 25,
-                    "sec@example.com", {"sec@example.com"}, false, false,
-                    "sec_user", "sec_pass");
+                    "sec@example.com", false, false, "sec_user", "sec_pass");
 
     auto status =
         smtpPtr->initializeSmtpcfg(currentServer::SMTP_SECONDARY_SERVER);
@@ -725,8 +717,8 @@ TEST_F(SmtpInitializeTest, SecondaryValidConfig_PopulatesClientcfg)
 TEST_F(SmtpInitializeTest, BothCredentialsEmpty_ReturnsSMTPError)
 {
     writeJsonConfig(kPrimaryConfig, true, "smtp.example.com", 587,
-                    "sender@example.com", {"r@example.com"}, false, false,
-                    "" /* user */, "" /* pass */);
+                    "sender@example.com", false, false, "" /* user */,
+                    "" /* pass */);
 
     auto status =
         smtpPtr->initializeSmtpcfg(currentServer::SMTP_PRIMARY_SERVER);
@@ -740,8 +732,8 @@ TEST_F(SmtpInitializeTest, BothCredentialsEmpty_ReturnsSMTPError)
 TEST_F(SmtpInitializeTest, OnlyUsernameSet_ReturnsSuccess)
 {
     writeJsonConfig(kPrimaryConfig, true, "smtp.example.com", 587,
-                    "sender@example.com", {"r@example.com"}, false, false,
-                    "user_only", "" /* pass empty */);
+                    "sender@example.com", false, false, "user_only",
+                    "" /* pass empty */);
 
     auto status =
         smtpPtr->initializeSmtpcfg(currentServer::SMTP_PRIMARY_SERVER);
@@ -797,7 +789,6 @@ class SmtpSendMailTest : public ::testing::Test
         ms.port = 25;
         ms.host = "smtp.example.com";
         ms.sender = "sender@example.com";
-        ms.recipient = {"recv@example.com"};
         ms.user_credntial = {"user", "pass", {}};
         return ms;
     }
@@ -919,7 +910,8 @@ TEST_F(SmtpSendMailTest, ValidConfig_SmtpSessionFails_ReturnsSMTPError)
     setSmtpStartSessionResult(0);
 
     auto ret = smtpPtr->send_mail("Subject", "Body",
-                                  currentServer::SMTP_PRIMARY_SERVER, "");
+                                  currentServer::SMTP_PRIMARY_SERVER,
+                                  "recv@example.com");
     EXPECT_EQ(ret, smtpStatus::SMTP_ERROR);
 }
 
@@ -932,7 +924,8 @@ TEST_F(SmtpSendMailTest, ValidConfig_SmtpSessionSucceeds_ReturnsSuccess)
     setSmtpStartSessionResult(1);
 
     auto ret = smtpPtr->send_mail("Subject", "Body",
-                                  currentServer::SMTP_PRIMARY_SERVER, "");
+                                  currentServer::SMTP_PRIMARY_SERVER,
+                                  "recv@example.com");
     EXPECT_EQ(ret, smtpStatus::SMTP_SUCCESS);
 }
 
@@ -946,14 +939,15 @@ TEST_F(SmtpSendMailTest, SessionSucceeds_AuthErrorSet_ReturnsAuthFail)
     setSmtpStartSessionResult(1);
 
     auto ret = smtpPtr->send_mail("Subject", "Body",
-                                  currentServer::SMTP_PRIMARY_SERVER, "");
+                                  currentServer::SMTP_PRIMARY_SERVER,
+                                  "recv@example.com");
     EXPECT_EQ(ret, smtpStatus::SMTP_AUTH_FAIL);
     EXPECT_EQ(smtpPtr->credential.authError, 0u);
 }
 
 /* Arrange: send to explicit toAddress (forgotPassword flow)
  * Act:     send_mail with non-empty toAddress
- * Assert:  returns SMTP_SUCCESS (overrides recipient list) */
+ * Assert:  returns SMTP_SUCCESS */
 TEST_F(SmtpSendMailTest, ExplicitToAddress_SessionSucceeds_ReturnsSuccess)
 {
     smtpPtr->clientcfg[0] = makeValidServer();
@@ -976,7 +970,8 @@ TEST_F(SmtpSendMailTest, AuthEnabled_ValidCredentials_SessionSucceeds)
     setSmtpStartSessionResult(1);
 
     auto ret = smtpPtr->send_mail("Subject", "Body",
-                                  currentServer::SMTP_PRIMARY_SERVER, "");
+                                  currentServer::SMTP_PRIMARY_SERVER,
+                                  "recv@example.com");
     EXPECT_EQ(ret, smtpStatus::SMTP_SUCCESS);
 }
 
@@ -1012,7 +1007,6 @@ class SmtpSendmailTest : public ::testing::Test
         ms.port = 25;
         ms.host = "smtp.example.com";
         ms.sender = "sender@example.com";
-        ms.recipient = {"recv@example.com"};
         ms.user_credntial = {"user", "pass", {}};
         return ms;
     }
@@ -1030,17 +1024,17 @@ TEST_F(SmtpSendmailTest, BothServersDisabled_ReturnsSMTPError)
     EXPECT_EQ(ret, static_cast<uint16_t>(smtpStatus::SMTP_ERROR));
 }
 
-/* Arrange: primary succeeds
- * Act:     sendmail
- * Assert:  returns SMTP_SUCCESS without trying secondary */
-TEST_F(SmtpSendmailTest, PrimarySucceeds_ReturnsSuccess)
+/* Arrange: primary valid and session would succeed
+ * Act:     sendmail (no recipient address available)
+ * Assert:  returns SMTP_ERROR */
+TEST_F(SmtpSendmailTest, NoRecipient_ReturnsSMTPError)
 {
     smtpPtr->clientcfg[0] = makeValidServer();
     smtpPtr->clientcfg[1].enable = false;
     setSmtpStartSessionResult(1);
 
     uint16_t ret = smtpPtr->sendmail("Subject", "Body");
-    EXPECT_EQ(ret, static_cast<uint16_t>(smtpStatus::SMTP_SUCCESS));
+    EXPECT_EQ(ret, static_cast<uint16_t>(smtpStatus::SMTP_ERROR));
 }
 
 /* Arrange: primary session fails; secondary also disabled
@@ -1054,19 +1048,6 @@ TEST_F(SmtpSendmailTest, PrimaryFails_SecondaryDisabled_ReturnsSMTPError)
 
     uint16_t ret = smtpPtr->sendmail("Subject", "Body");
     EXPECT_EQ(ret, static_cast<uint16_t>(smtpStatus::SMTP_ERROR));
-}
-
-/* Arrange: primary disabled; secondary valid and succeeds
- * Act:     sendmail
- * Assert:  returns SMTP_SUCCESS (secondary fallback works) */
-TEST_F(SmtpSendmailTest, PrimaryDisabled_SecondarySucceeds_ReturnsSuccess)
-{
-    smtpPtr->clientcfg[0].enable = false;
-    smtpPtr->clientcfg[1] = makeValidServer();
-    setSmtpStartSessionResult(1);
-
-    uint16_t ret = smtpPtr->sendmail("Subject", "Body");
-    EXPECT_EQ(ret, static_cast<uint16_t>(smtpStatus::SMTP_SUCCESS));
 }
 
 /* =============================================================================
@@ -1101,7 +1082,6 @@ class SmtpForgotPassTest : public ::testing::Test
         ms.port = 587;
         ms.host = "smtp.example.com";
         ms.sender = "noreply@example.com";
-        ms.recipient = {"admin@example.com"};
         ms.user_credntial = {"user", "pass", {}};
         return ms;
     }
@@ -1195,12 +1175,12 @@ TEST_F(SmtpInjectionTest, HostWithSmtpVerbInjection_HandledGracefully)
         "smtp.example.com\r\nDATA\r\nSUBJECT: injected";
     smtpPtr->clientcfg[0].port = 25;
     smtpPtr->clientcfg[0].sender = "sender@example.com";
-    smtpPtr->clientcfg[0].recipient = {"recv@example.com"};
     smtpPtr->clientcfg[0].TLSEnable = false;
     smtpPtr->clientcfg[0].AuthEnable = false;
 
     EXPECT_NO_FATAL_FAILURE(smtpPtr->send_mail(
-        "Subject", "Body", currentServer::SMTP_PRIMARY_SERVER, ""));
+        "Subject", "Body", currentServer::SMTP_PRIMARY_SERVER,
+        "recv@example.com"));
 }
 
 /* Arrange: host contains shell metacharacters
@@ -1212,12 +1192,12 @@ TEST_F(SmtpInjectionTest, HostWithShellMetacharacters_HandledGracefully)
     smtpPtr->clientcfg[0].host = "$(id); rm -rf /";
     smtpPtr->clientcfg[0].port = 25;
     smtpPtr->clientcfg[0].sender = "sender@example.com";
-    smtpPtr->clientcfg[0].recipient = {"recv@example.com"};
     smtpPtr->clientcfg[0].TLSEnable = false;
     smtpPtr->clientcfg[0].AuthEnable = false;
 
     EXPECT_NO_FATAL_FAILURE(smtpPtr->send_mail(
-        "Subject", "Body", currentServer::SMTP_PRIMARY_SERVER, ""));
+        "Subject", "Body", currentServer::SMTP_PRIMARY_SERVER,
+        "recv@example.com"));
 }
 
 /* Arrange: format-specifier injection in subject
@@ -1229,12 +1209,12 @@ TEST_F(SmtpInjectionTest, FormatStringInSubject_HandledGracefully)
     smtpPtr->clientcfg[0].host = "smtp.example.com";
     smtpPtr->clientcfg[0].port = 25;
     smtpPtr->clientcfg[0].sender = "sender@example.com";
-    smtpPtr->clientcfg[0].recipient = {"recv@example.com"};
     smtpPtr->clientcfg[0].TLSEnable = false;
     smtpPtr->clientcfg[0].AuthEnable = false;
 
     EXPECT_NO_FATAL_FAILURE(smtpPtr->send_mail(
-        "%s%n%d%x", "Body", currentServer::SMTP_PRIMARY_SERVER, ""));
+        "%s%n%d%x", "Body", currentServer::SMTP_PRIMARY_SERVER,
+        "recv@example.com"));
 }
 
 /* =============================================================================
@@ -1476,11 +1456,11 @@ TEST(SmtpEnumValueTest, DbusSuccessEqualsOne)
 TEST_F(SmtpSendMailTest, SecondaryServer_ValidConfig_SessionSucceeds)
 {
     smtpPtr->clientcfg[1] = makeValidServer();
-    smtpPtr->clientcfg[1].recipient = {"sec@example.com"};
     setSmtpStartSessionResult(1);
 
     auto ret = smtpPtr->send_mail("Subject", "Body",
-                                  currentServer::SMTP_SECONDARY_SERVER, "");
+                                  currentServer::SMTP_SECONDARY_SERVER,
+                                  "sec@example.com");
     EXPECT_EQ(ret, smtpStatus::SMTP_SUCCESS);
 }
 
@@ -1495,45 +1475,28 @@ TEST_F(SmtpSendMailTest, SecondaryServer_AuthEnabled_SessionSucceeds)
     setSmtpStartSessionResult(1);
 
     auto ret = smtpPtr->send_mail("Subject", "Body",
-                                  currentServer::SMTP_SECONDARY_SERVER, "");
+                                  currentServer::SMTP_SECONDARY_SERVER,
+                                  "sec@example.com");
     EXPECT_EQ(ret, smtpStatus::SMTP_SUCCESS);
 }
 
-/* Arrange: valid config, empty recipient list, empty toAddress
- *          (loops over no recipients — smtp_set_header/add_recipient never
- * called) Act:     send_mail with empty toAddress and no recipients configured
- * Assert:  returns SMTP_SUCCESS (session stub returns 1; logic proceeds)     */
-TEST_F(SmtpSendMailTest, EmptyRecipientList_EmptyToAddress_SessionSucceeds)
+/* Arrange: valid config, empty toAddress
+ * Act:     send_mail with empty toAddress
+ * Assert:  returns SMTP_ERROR (no recipient to send to) */
+TEST_F(SmtpSendMailTest, EmptyToAddress_ReturnsSMTPError)
 {
     smtpPtr->clientcfg[0] = makeValidServer();
-    smtpPtr->clientcfg[0].recipient = {}; /* empty list */
     setSmtpStartSessionResult(1);
 
     auto ret = smtpPtr->send_mail("Subject", "Body",
                                   currentServer::SMTP_PRIMARY_SERVER, "");
-    EXPECT_EQ(ret, smtpStatus::SMTP_SUCCESS);
+    EXPECT_EQ(ret, smtpStatus::SMTP_ERROR);
 }
 
 /* =============================================================================
  * SmtpSendmailTest — primary auth-fail then secondary succeeds
  * =============================================================================
  */
-
-/* Arrange: primary session "succeeds" but authError is 0xFF → SMTP_AUTH_FAIL;
- *          secondary valid and session succeeds
- * Act:     sendmail
- * Assert:  returns SMTP_SUCCESS (secondary fallback after auth failure) */
-TEST_F(SmtpSendmailTest, PrimaryAuthFail_SecondarySucceeds_ReturnsSuccess)
-{
-    smtpPtr->clientcfg[0] = makeValidServer();
-    smtpPtr->clientcfg[0].user_credntial.authError = 0xFF;
-    smtpPtr->clientcfg[1] = makeValidServer();
-    smtpPtr->clientcfg[1].user_credntial.authError = 0; /* secondary clean */
-    setSmtpStartSessionResult(1);
-
-    uint16_t ret = smtpPtr->sendmail("Subject", "Body");
-    EXPECT_EQ(ret, static_cast<uint16_t>(smtpStatus::SMTP_SUCCESS));
-}
 
 /* =============================================================================
  * SmtpForgotPassTest — primary auth-fail then secondary succeeds
@@ -1567,8 +1530,8 @@ TEST_F(SmtpForgotPassTest, PrimaryAuthFail_SecondarySucceeds_ReturnsSuccess)
 TEST_F(SmtpInitializeTest, OnlyPasswordSet_ReturnsSuccess)
 {
     writeJsonConfig(kPrimaryConfig, true, "smtp.example.com", 587,
-                    "sender@example.com", {"r@example.com"}, false, false,
-                    "" /* username empty */, "pass_only");
+                    "sender@example.com", false, false, "" /* username empty */,
+                    "pass_only");
 
     auto status =
         smtpPtr->initializeSmtpcfg(currentServer::SMTP_PRIMARY_SERVER);
@@ -1600,7 +1563,7 @@ TEST_F(SmtpInitializeTest, WrongTypeForPort_ReturnsSMTPError)
     {
         std::ofstream out(kPrimaryConfig);
         out << R"({"Config":{"Enabled":true,"Host":"h","Port":"not_a_number",)"
-               R"("Sender":"s","Recipient":[],"TLSEnable":false,)"
+               R"("Sender":"s","TLSEnable":false,)"
                R"("Authentication":false,"username":"u","password":"p"}})";
     }
 
@@ -1650,7 +1613,7 @@ TEST_F(SmtpConfigFileTest, GetSmtpConfig_WrongTypeForTlsEnable_ReturnsSMTPError)
     {
         std::ofstream out(kPrimaryConfig);
         out << R"({"Config":{"Enabled":true,"Host":"h","Port":25,)"
-               R"("Sender":"s","Recipient":[],"TLSEnable":"yes",)"
+               R"("Sender":"s","TLSEnable":"yes",)"
                R"("Authentication":false,"username":"u","password":"p"}})";
     }
 
@@ -1659,28 +1622,4 @@ TEST_F(SmtpConfigFileTest, GetSmtpConfig_WrongTypeForTlsEnable_ReturnsSMTPError)
         smtpPtr->getSmtpConfig(ms, currentServer::SMTP_PRIMARY_SERVER);
 
     EXPECT_EQ(status, smtpStatus::SMTP_ERROR);
-}
-
-/* Arrange: valid config with multiple recipients
- * Act:     setsmtpconfig then getSmtpConfig
- * Assert:  all recipients survive round-trip */
-TEST_F(SmtpConfigFileTest, SetGet_MultipleRecipients_AllSurviveRoundTrip)
-{
-    mail::alert::manager::mail_server ms{};
-    ms.enable = true;
-    ms.port = 25;
-    ms.host = "smtp.example.com";
-    ms.sender = "from@example.com";
-    ms.recipient = {"a@x.com", "b@x.com", "c@x.com"};
-    ms.user_credntial = {"u", "p", {}};
-
-    smtpPtr->setsmtpconfig(ms, currentServer::SMTP_PRIMARY_SERVER);
-
-    mail::alert::manager::mail_server read{};
-    smtpPtr->getSmtpConfig(read, currentServer::SMTP_PRIMARY_SERVER);
-
-    EXPECT_EQ(read.recipient.size(), 3u);
-    EXPECT_EQ(read.recipient[0], "a@x.com");
-    EXPECT_EQ(read.recipient[1], "b@x.com");
-    EXPECT_EQ(read.recipient[2], "c@x.com");
 }

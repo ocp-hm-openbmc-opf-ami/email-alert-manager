@@ -4,12 +4,6 @@
         "Enabled": false,
         "Host": "",
         "Port": 25,
-        "Recipient": [
-            "",
-            "",
-	    "",
-	    "" 
-        ],
         "Sender": "",
         "TLSEnable": false,
         "password": "",
