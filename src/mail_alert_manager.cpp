@@ -419,9 +419,9 @@ smtpStatus smtp::send_mail(const std::string& subject, const std::string& msg,
     {
         if ((clientcfg[cur_smtpCfg].host.empty()) ||
             (clientcfg[cur_smtpCfg].port == 0) ||
-            (clientcfg[cur_smtpCfg].sender.empty()))
+            (clientcfg[cur_smtpCfg].sender.empty()) || (toAddress.empty()))
         {
-            log<level::ERR>("Host/Port/Sender is empty \r\n");
+            log<level::ERR>("Host/Port/Sender/ToAddress is empty \r\n");
             return smtpStatus::SMTP_ERROR;
         }
 
@@ -594,20 +594,8 @@ smtpStatus smtp::send_mail(const std::string& subject, const std::string& msg,
             log<level::INFO>("TLS is Disabled \r\n");
             smtp_starttls_enable(session, Starttls_DISABLED);
         }
-        if (toAddress.empty())
-        {
-            for (const auto& single_recipient :
-                 clientcfg[cur_smtpCfg].recipient)
-            {
-                smtp_set_header(message, "To", NULL, single_recipient.c_str());
-                smtp_add_recipient(message, single_recipient.c_str());
-            }
-        }
-        else
-        {
-            smtp_set_header(message, "To", NULL, toAddress.c_str());
-            smtp_add_recipient(message, toAddress.c_str());
-        }
+        smtp_set_header(message, "To", NULL, toAddress.c_str());
+        smtp_add_recipient(message, toAddress.c_str());
         sa.sa_handler = SIG_IGN;
         sigemptyset(&sa.sa_mask);
         sa.sa_flags = 0;
@@ -725,7 +713,6 @@ smtpStatus smtp::setsmtpconfig(struct mail_server& servers,
     privData["Host"] = servers.host;
     privData["Port"] = servers.port;
     privData["Sender"] = servers.sender;
-    privData["Recipient"] = servers.recipient;
     privData["TLSEnable"] = servers.TLSEnable;
     privData["Authentication"] = servers.AuthEnable;
     privData["Oauth"] = servers.OAuthEnable;
@@ -772,7 +759,6 @@ smtpStatus smtp::getSmtpConfig(struct mail_server& ms,
         ms.host = smtpConfig["Host"];
         ms.port = smtpConfig["Port"].get<int>();
         ms.sender = smtpConfig["Sender"];
-        ms.recipient = smtpConfig["Recipient"];
         ms.TLSEnable = smtpConfig["TLSEnable"].get<bool>();
         ms.AuthEnable = smtpConfig["Authentication"].get<bool>();
         ms.OAuthEnable = smtpConfig["Oauth"].get<bool>();
@@ -833,7 +819,6 @@ smtpStatus smtp::initializeSmtpcfg(currentServer curr_server)
         clientcfg[cur_smtpCfg].host = smtpConfig["Host"];
         clientcfg[cur_smtpCfg].port = smtpConfig["Port"].get<int>();
         clientcfg[cur_smtpCfg].sender = smtpConfig["Sender"];
-        clientcfg[cur_smtpCfg].recipient = smtpConfig["Recipient"];
         clientcfg[cur_smtpCfg].TLSEnable = smtpConfig["TLSEnable"].get<bool>();
         clientcfg[cur_smtpCfg].AuthEnable =
             smtpConfig["Authentication"].get<bool>();
