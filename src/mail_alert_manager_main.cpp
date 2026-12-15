@@ -7,7 +7,6 @@
 
 #include "mail_alert_manager.hpp"
 
-//#include <boost/asio/io_service.hpp>
 #include <sdbusplus/asio/object_server.hpp>
 #include <sdbusplus/message.hpp>
 
@@ -258,31 +257,6 @@ void createDbus_Properties(
                     static_cast<int>(currentServer::SMTP_SECONDARY_SERVER);
             }
             smtpClientcfg[smtpServer].TLSEnable = requested;
-            objsmtp.setsmtpconfig(smtpClientcfg[smtpServer],
-                                  static_cast<currentServer>(smtpServer));
-
-            resp = requested;
-            return static_cast<int>(smtpStatus::DBUS_SUCCESS);
-        });
-
-    smtpIface_primary->register_property(
-        "Recipient", smtpClientcfg[cur_smtpCfg].recipient,
-        [&](const std::vector<std::string>& requested,
-            std::vector<std::string>& resp) {
-            int smtpServer = 0;
-            if (smtpIface_primary->get_interface_name() ==
-                smtp_Intf_primary_server)
-            {
-                smtpServer =
-                    static_cast<int>(currentServer::SMTP_PRIMARY_SERVER);
-            }
-            else
-            {
-                smtpServer =
-                    static_cast<int>(currentServer::SMTP_SECONDARY_SERVER);
-            }
-
-            smtpClientcfg[smtpServer].recipient = requested;
             objsmtp.setsmtpconfig(smtpClientcfg[smtpServer],
                                   static_cast<currentServer>(smtpServer));
 

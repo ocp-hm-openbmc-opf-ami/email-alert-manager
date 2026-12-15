@@ -98,7 +98,6 @@ struct mail_server
     uint16_t port;
     std::string host;
     std::string sender;
-    std::vector<std::string> recipient;
     struct credentials user_credntial;
 };
 
